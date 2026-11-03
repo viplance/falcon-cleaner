@@ -1,4 +1,11 @@
-Falcon Cleaner 1.2.4 (8) — review notes
+Falcon Cleaner 1.2.5 (9) — review notes
+
+Guideline 5.2.5 — icon revision:
+
+The app icon has been replaced at every resolution with a standalone falcon and
+cleaning-brush illustration on a plain navy background. The previous desktop
+wallpaper, Dock, and Apple application icons have been removed. The application
+name and bundle identifier remain unchanged.
 
 This build addresses the cleanup failure reported for submission
 2da39642-6a36-4ef6-86d4-fce6b2ac5d59 (Guideline 2.1(a)).
