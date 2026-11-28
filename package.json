@@ -4,7 +4,7 @@
   "description": "Falcon Cleaner — native macOS app uninstaller and disk cleanup utility.",
   "private": true,
   "author": "Dzmitry Sharko",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "scripts": {
     "start": "node ./scripts/start.mjs",
     "build:app": "xcodebuild -project FalconCleaner.xcodeproj -scheme FalconCleaner -configuration Release clean build SYMROOT=$(PWD)/build",

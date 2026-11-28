@@ -1,16 +1,58 @@
-MIT License
+Falcon Cleaner Source-Available License
+Version 1.0
 
 Copyright (c) 2026 Dzmitry Sharko
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+1. Scope and permitted activities
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+This license applies to Falcon Cleaner source code, binaries, and associated
+documentation supplied under this license (the "Software"), including copies,
+modifications, and substantial portions of the Software.
+
+Subject to the conditions below, permission is granted, free of charge, to use,
+study, copy, and modify the Software for personal or internal organizational
+use, including internal business use. Permission is also granted to copy and
+distribute the Software, with or without modifications, for non-commercial
+purposes under this license.
+
+2. Commercial copying and distribution require written permission
+
+Without the prior written permission of the copyright holder, Dzmitry Sharko,
+you may not copy or distribute the Software for sale, licensing for a fee,
+resale, or other commercial exploitation, or include it in a product or service
+provided to third parties for commercial advantage or monetary compensation.
+This restriction applies to source code, compiled applications, modified
+versions, and substantial portions of the Software, including copies supplied
+as part of a paid bundle or commercial service.
+
+Copies reasonably necessary for personal or internal organizational use
+permitted by Section 1 are exempt from this restriction.
+
+Merely notifying the copyright holder does not constitute permission. Silence,
+public availability of the Software, or access to its repository does not
+constitute consent. Commercial permission must be expressly granted in writing
+by the copyright holder and may be subject to separate terms.
+
+Requests for commercial permission may be made through the project repository:
+https://github.com/viplance/falcon-cleaner
+
+3. Notices and redistribution
+
+All copies or substantial portions of the Software must retain this license
+and the copyright notice above. Distributed modifications must be clearly
+identified as modified. You may not remove these restrictions or grant rights
+to the Software beyond those provided by this license without the copyright
+holder's prior written permission.
+
+4. Reserved rights and third-party materials
+
+All rights not expressly granted are reserved. This license does not grant
+rights to trademarks or imply endorsement by the copyright holder. Third-party
+materials remain subject to their respective licenses. This license does not
+revoke rights already granted for copies previously received under another
+license, including the MIT License.
+
+5. Disclaimer of warranty and limitation of liability
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,

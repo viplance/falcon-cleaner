@@ -139,7 +139,18 @@ requests and collects no data whatsoever.
 
 ## 📄 License
 
-Check the `LICENSE` file in the repository (if applicable) for more details.
+Copyright (c) 2026 Dzmitry Sharko. Licensed under the custom
+[Falcon Cleaner Source-Available License](LICENSE).
+
+Personal and internal organizational use (including internal business use),
+modification, and non-commercial redistribution are permitted. Commercial
+copying or distribution, including selling copies or incorporating the software
+into paid products or commercial services for third parties, requires
+**prior written permission from Dzmitry Sharko**. Notification alone is not
+permission. Request permission through the
+[project repository](https://github.com/viplance/falcon-cleaner).
+
+Copies previously received under the MIT License retain their MIT permissions.
 
 ## App Store cleanup verification
 
