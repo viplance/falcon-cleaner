@@ -5,6 +5,7 @@ struct ContentView: View {
     // Permanent deletion temporarily disabled; ignore any previously saved preference.
     // @AppStorage(AppSettings.permanentlyDeleteItemsKey) private var permanentlyDeleteItems = false
     @State private var showingConfirmation = false
+    @State private var confirmedCleanup = false
     // @State private var pendingPermanentDeletion = false
 
     private var deletionActionTitle: String {
@@ -69,18 +70,33 @@ struct ContentView: View {
             } else {
             VStack(spacing: 0) {
 #if APPSTORE
-                HStack {
-                    Text(viewModel.relatedLibraryURL == nil
-                         ? "App data is not included. Allow access to your Library to find related files."
-                         : "Accessible related files in your Library are included. Access lasts until you quit.")
-                        .font(.callout)
-                    Spacer()
-                    Button("Include App Data…") {
-                        Task { await viewModel.includeAppData() }
+                if viewModel.selectedCategory == .brew {
+                    HStack {
+                        Text(viewModel.homebrewURL == nil
+                             ? "Allow access to your Homebrew folder to list installed formulae and casks."
+                             : "Homebrew packages are listed. Use brew uninstall in Terminal to remove packages and their managed links.")
+                            .font(.callout)
+                        Spacer()
+                        Button("Allow Homebrew Access…") {
+                            Task { await viewModel.includeHomebrew() }
+                        }
+                        .disabled(viewModel.isScanning || viewModel.isCleaning || confirmedCleanup)
                     }
-                    .disabled(viewModel.isScanning || viewModel.isCleaning || viewModel.relatedLibraryURL != nil)
+                    .padding()
+                } else {
+                    HStack {
+                        Text(viewModel.relatedLibraryURL == nil
+                             ? "App data is not included. Allow access to your Library to find related files."
+                             : "Accessible related files in your Library are included. Access lasts until you quit.")
+                            .font(.callout)
+                        Spacer()
+                        Button("Include App Data…") {
+                            Task { await viewModel.includeAppData() }
+                        }
+                        .disabled(viewModel.isScanning || viewModel.isCleaning || confirmedCleanup || viewModel.relatedLibraryURL != nil)
+                    }
+                    .padding()
                 }
-                .padding()
 #endif
                 // Header / Search Bar
                 HStack {
@@ -106,7 +122,7 @@ struct ContentView: View {
                         Label(viewModel.isScanning ? "Refreshing..." : "Refresh", systemImage: "arrow.clockwise")
                     }
                     .pointingHandCursor()
-                    .disabled(viewModel.isScanning || viewModel.isCleaning || showingConfirmation)
+                    .disabled(viewModel.isScanning || viewModel.isCleaning || showingConfirmation || confirmedCleanup)
                     .help("Rescan applications and their related files")
 
                     if viewModel.selectedCategory != .startup {
@@ -166,6 +182,7 @@ struct ContentView: View {
                                         isSelected: viewModel.selectedApps.contains(app.id),
                                         toggleSelection: { viewModel.toggleSelection(for: app.id) }
                                     )
+                                    .disabled(viewModel.isCleaning || confirmedCleanup)
                                     Divider().padding(.leading, 64)
                                 }
                             }
@@ -209,7 +226,7 @@ struct ContentView: View {
                     }
                     .buttonStyle(.link)
                     .pointingHandCursor()
-                    .disabled(viewModel.selectedApps.isEmpty || viewModel.isCleaning || viewModel.isScanning)
+                    .disabled(viewModel.selectedApps.isEmpty || viewModel.isCleaning || viewModel.isScanning || confirmedCleanup)
 
                     Button(action: {
                         // pendingPermanentDeletion = permanentlyDeleteItems
@@ -222,7 +239,7 @@ struct ContentView: View {
                     .controlSize(.large)
                     .tint(.blue)
                     .pointingHandCursor()
-                    .disabled(viewModel.selectedApps.isEmpty || viewModel.isCleaning || viewModel.isScanning)
+                    .disabled(viewModel.selectedApps.isEmpty || viewModel.isCleaning || viewModel.isScanning || confirmedCleanup)
                 }
                 .padding()
                 .background(.ultraThinMaterial)
@@ -233,25 +250,40 @@ struct ContentView: View {
             CPUAlertMonitor.shared.start()
             await viewModel.scan()
         }
-        .alert(viewModel.cleanupErrorMessage == nil ? deletionActionTitle : "Cleanup Needs Attention", isPresented: Binding(
-            get: { showingConfirmation || viewModel.cleanupErrorMessage != nil },
-            set: {
-                if !$0 {
-                    showingConfirmation = false
-                    viewModel.cleanupErrorMessage = nil
+        .sheet(isPresented: $showingConfirmation, onDismiss: {
+            // The folder picker needs the window to be free of the confirmation sheet.
+            guard confirmedCleanup else { return }
+            Task {
+                defer { confirmedCleanup = false }
+                await viewModel.cleanupSelected()
+            }
+        }) {
+            VStack(alignment: .leading, spacing: 16) {
+                Text(deletionActionTitle)
+                    .font(.headline)
+                Text(cleanupConfirmationMessage)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack {
+                    Spacer()
+                    Button("Cancel", role: .cancel) { showingConfirmation = false }
+                        .keyboardShortcut(.cancelAction)
+                    Button(deletionActionTitle, role: .destructive) {
+                        confirmedCleanup = true
+                        showingConfirmation = false
+                    }
+                    .buttonStyle(.borderedProminent)
                 }
             }
+            .padding(24)
+            .frame(width: 420)
+        }
+        .alert("Cleanup Needs Attention", isPresented: Binding(
+            get: { viewModel.cleanupErrorMessage != nil },
+            set: { if !$0 { viewModel.cleanupErrorMessage = nil } }
         )) {
-            if viewModel.cleanupErrorMessage != nil {
-                Button("OK") { viewModel.cleanupErrorMessage = nil }
-            } else {
-                Button("Cancel", role: .cancel) { }
-                Button(deletionActionTitle, role: .destructive) {
-                    Task { await viewModel.cleanupSelected() }
-                }
-            }
+            Button("OK", role: .cancel) { viewModel.cleanupErrorMessage = nil }
         } message: {
-            Text(viewModel.cleanupErrorMessage ?? cleanupConfirmationMessage)
+            Text(viewModel.cleanupErrorMessage ?? "")
         }
     }
 }

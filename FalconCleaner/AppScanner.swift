@@ -25,7 +25,7 @@ nonisolated final class AppScanner {
 #endif
     }
     
-    func scanInstalledApps(relatedLibraryURL: URL? = nil) async -> [AppInfo] {
+    func scanInstalledApps(relatedLibraryURL: URL? = nil, homebrewURL: URL? = nil) async -> [AppInfo] {
         let appDirs = [
             URL(fileURLWithPath: "/Applications"),
             userApplicationsURL,
@@ -61,10 +61,16 @@ nonisolated final class AppScanner {
         }
         
         // 2. Scan Brew Apps & Services
+#if APPSTORE
+        if let homebrewURL {
+            apps.append(contentsOf: scanHomebrewDirectories(at: homebrewURL))
+        }
+#else
         if Self.isHomebrewInstalled() {
             let brewApps = await scanBrewApps()
             apps.append(contentsOf: brewApps)
         }
+#endif
         
 #if !APPSTORE
         // 3. Scan Startup Scripts
@@ -80,6 +86,33 @@ nonisolated final class AppScanner {
         return apps.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
     
+#if APPSTORE
+    func scanHomebrewDirectories(at prefix: URL) -> [AppInfo] {
+        var packages: [AppInfo] = []
+        for folder in ["Cellar", "Caskroom"] {
+            let root = prefix.appendingPathComponent(folder, isDirectory: true)
+            guard let entries = try? fileManager.contentsOfDirectory(at: root,
+                includingPropertiesForKeys: [.isDirectoryKey], options: .skipsHiddenFiles) else { continue }
+            for entry in entries {
+                guard (try? entry.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else { continue }
+                let versions = (try? fileManager.contentsOfDirectory(at: entry,
+                    includingPropertiesForKeys: [.isDirectoryKey], options: .skipsHiddenFiles)) ?? []
+                let latest = versions.filter {
+                    (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+                }.sorted { $0.lastPathComponent.compare($1.lastPathComponent, options: .numeric) == .orderedDescending }.first
+                let size = allocatedSizeOfDirectory(at: entry)
+                packages.append(AppInfo(name: entry.lastPathComponent,
+                    bundleIdentifier: "brew.\(entry.lastPathComponent)", path: entry,
+                    icon: nil, bundleSize: size, isSystemApp: false, isBroken: false,
+                    type: .brew, brewServiceName: nil, totalSize: size,
+                    category: folder == "Cellar" ? "Homebrew formula" : "Homebrew cask",
+                    version: latest?.lastPathComponent))
+            }
+        }
+        return packages
+    }
+#endif
+
     private func scanBrewApps() async -> [AppInfo] {
         var brewApps: [AppInfo] = []
         let brewPrefix = getBrewPrefix()

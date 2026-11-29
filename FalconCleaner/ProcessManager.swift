@@ -9,6 +9,9 @@ final class ProcessManager {
     /// Sends SIGKILL to each pid directly. Returns the pids that require elevated
     /// privileges (EPERM); already-gone processes (ESRCH) are treated as success.
     func kill(pids: [Int32]) -> [Int32] {
+#if APPSTORE
+        return pids
+#else
         var needPrivileged: [Int32] = []
         for pid in pids {
             if Darwin.kill(pid, SIGKILL) != 0 && errno == EPERM {
@@ -16,6 +19,7 @@ final class ProcessManager {
             }
         }
         return needPrivileged
+#endif
     }
 
     /// Kills the given pids via a single admin authorization prompt.

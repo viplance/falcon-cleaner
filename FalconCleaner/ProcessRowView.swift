@@ -8,7 +8,7 @@ struct ProcessRowView: View {
 
     // Highlight is based on per-core load (top's %CPU), which flags a process pegging a core.
     private var coreCPUColor: Color {
-        switch process.coreCPU {
+        switch process.coreCPU ?? 0 {
         case 80...: return .red
         case 40..<80: return .orange
         default: return .primary
@@ -16,11 +16,12 @@ struct ProcessRowView: View {
     }
 
     private var memoryText: String {
-        ByteCountFormatter.string(fromByteCount: process.memory, countStyle: .memory)
+        process.memory.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .memory) } ?? "—"
     }
 
     var body: some View {
         HStack(spacing: 12) {
+#if !APPSTORE
             Toggle("", isOn: Binding(
                 get: { isSelected },
                 set: { _ in toggleSelection() }
@@ -28,6 +29,7 @@ struct ProcessRowView: View {
             .toggleStyle(CheckboxToggleStyle())
             .labelsHidden()
             .pointingHandCursor()
+#endif
 
             if let icon = process.icon {
                 Image(nsImage: icon)
@@ -60,7 +62,7 @@ struct ProcessRowView: View {
             HStack(spacing: 20) {
                 // CPU core — load on a single core (can exceed 100%); drives the highlight.
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text(String(format: "%.1f%%", process.coreCPU))
+                    Text(process.coreCPU.map { String(format: "%.1f%%", $0) } ?? "—")
                         .font(.subheadline)
                         .fontWeight(highlight == .cpu ? .bold : .medium)
                         .foregroundColor(coreCPUColor)
@@ -72,7 +74,7 @@ struct ProcessRowView: View {
 
                 // CPU — share of the whole machine (normalized across all cores).
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text(String(format: "%.1f%%", process.cpu))
+                    Text(process.cpu.map { String(format: "%.1f%%", $0) } ?? "—")
                         .font(.subheadline)
                         .fontWeight(highlight == .cpu ? .bold : .medium)
                     Text("CPU")
@@ -97,9 +99,11 @@ struct ProcessRowView: View {
         .padding(.horizontal, 12)
         .background(isSelected ? Color.accentColor.opacity(0.1) : Color.clear)
         .contentShape(Rectangle())
+#if !APPSTORE
         .onTapGesture {
             toggleSelection()
         }
         .pointingHandCursor()
+#endif
     }
 }

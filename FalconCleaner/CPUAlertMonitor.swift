@@ -33,7 +33,7 @@ final class CPUAlertMonitor {
         let now = Date()
         var currentlyRed: Set<Int32> = []
 
-        for process in processes where process.coreCPU >= redThreshold {
+        for process in processes where (process.coreCPU ?? 0) >= redThreshold {
             currentlyRed.insert(process.pid)
             if let since = redSince[process.pid] {
                 if now.timeIntervalSince(since) >= sustainedFor, !notified.contains(process.pid) {
@@ -56,7 +56,7 @@ final class CPUAlertMonitor {
         let content = UNMutableNotificationContent()
         content.title = "High CPU usage"
         content.body = "\(process.name) has been using a full CPU core for over 10 minutes "
-            + "(\(Int(process.coreCPU.rounded()))% of one core)."
+            + "(\(Int((process.coreCPU ?? 0).rounded()))% of one core)."
         content.sound = .default
         let request = UNNotificationRequest(identifier: "cpu-alert-\(process.pid)",
                                             content: content,

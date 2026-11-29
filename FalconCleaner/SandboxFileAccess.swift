@@ -18,32 +18,57 @@ final class SandboxFileAccess {
 
     static var userLibraryURL: URL { userHomeURL.appendingPathComponent("Library", isDirectory: true) }
 
-    func authorize(directory: URL) async throws {
-        if directories.contains(where: { Self.contains(directory, in: $0) }) { return }
+    @discardableResult
+    func authorize(directory: URL, choosingHomebrew: Bool = false) async throws -> URL {
+        if !choosingHomebrew, directories.contains(where: { Self.contains(directory, in: $0) }) { return directory }
         let panel = NSOpenPanel()
         panel.title = "Allow Access to \(directory.lastPathComponent)"
-        panel.message = "Choose \(directory.path) to let Falcon Cleaner find related files and move selected items to the Trash. Access lasts until you quit the app."
+        panel.message = "Select \(directory.path) and click Allow Access. Access lasts until you quit Falcon Cleaner."
+        if choosingHomebrew {
+            panel.title = "Allow Access to Homebrew"
+            panel.message = "Select your Homebrew installation folder, usually /opt/homebrew or /usr/local, to list installed packages."
+        }
         panel.prompt = "Allow Access"
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false
         panel.canCreateDirectories = false
         panel.showsHiddenFiles = true
-        panel.directoryURL = directory
+        panel.directoryURL = directory.deletingLastPathComponent()
 
         let response = await withCheckedContinuation { continuation in
-            panel.begin { continuation.resume(returning: $0) }
+            let complete: (NSApplication.ModalResponse) -> Void = {
+                continuation.resume(returning: $0)
+            }
+            if let window = NSApp.keyWindow ?? NSApp.mainWindow, window.attachedSheet == nil {
+                panel.beginSheetModal(for: window, completionHandler: complete)
+            } else {
+                panel.begin(completionHandler: complete)
+            }
         }
         guard response == .OK, let chosen = panel.url else { throw CancellationError() }
-        guard chosen.standardizedFileURL.path == directory.standardizedFileURL.path else {
+        guard choosingHomebrew || chosen.standardizedFileURL.path == directory.standardizedFileURL.path else {
             throw NSError(domain: "FalconCleaner", code: 3, userInfo: [
                 NSLocalizedDescriptionKey: "Access was not granted. Choose the folder \(directory.path) and try again."
             ])
+        }
+        if choosingHomebrew {
+            let hasPackages = ["Cellar", "Caskroom"].contains { folder in
+                var isDirectory: ObjCBool = false
+                return FileManager.default.fileExists(atPath: chosen.appendingPathComponent(folder).path,
+                                                      isDirectory: &isDirectory) && isDirectory.boolValue
+            }
+            guard hasPackages else {
+                throw NSError(domain: "FalconCleaner", code: 3, userInfo: [
+                    NSLocalizedDescriptionKey: "Choose a Homebrew installation folder containing Cellar or Caskroom."
+                ])
+            }
         }
         // The panel grants access even when a separate scope need not be started.
         // Retain the exact returned URL rather than reconstructing it from its path.
         _ = chosen.startAccessingSecurityScopedResource()
         directories.append(chosen)
+        return chosen
     }
 
     nonisolated static func contains(_ url: URL, in directory: URL) -> Bool {

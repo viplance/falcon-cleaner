@@ -38,9 +38,9 @@ class AppManager {
         return true
     }
     
-    func cleanup(app: AppInfo /*, permanently: Bool = false */) async throws {
+    func cleanup(app: AppInfo /*, permanently: Bool = false */) async throws -> Bool {
 #if APPSTORE
-        try await cleanupSandboxed(app: app)
+        return try await cleanupSandboxed(app: app)
 #else
         // 0. A dangling registration has no files left: the bundle is already gone and
         //    only the Launch Services entry keeps it visible in Launchpad/Spotlight.
@@ -52,7 +52,7 @@ class AppManager {
                     NSLocalizedDescriptionKey: "Failed to remove the leftover entry for \(app.name)."
                 ])
             }
-            return
+            return false
         }
 
         // 1. Stop app/service if running
@@ -136,11 +136,12 @@ class AppManager {
         if app.type == .registered {
             LaunchServicesScanner.unregister(url: app.path)
         }
+        return app.type != .brew
 #endif
     }
 
 #if APPSTORE
-    private func cleanupSandboxed(app: AppInfo) async throws {
+    private func cleanupSandboxed(app: AppInfo) async throws -> Bool {
         guard app.type != .brew, app.type != .startup, !app.isDanglingRegistration else {
             throw cleanupError("This item cannot be removed in the App Store version.")
         }
@@ -156,9 +157,11 @@ class AppManager {
         for target in targets {
             try await SandboxFileAccess.shared.authorize(directory: target.deletingLastPathComponent())
         }
-        try CleanupFiles.moveToTrash(targets, using: { url in
-            try self.fileManager.trashItem(at: url, resultingItemURL: nil)
-        })
+        return try await Task.detached {
+            try CleanupFiles.moveToTrash(targets) { url in
+                try FileManager.default.trashItem(at: url, resultingItemURL: nil)
+            }
+        }.value
     }
 
     private func cleanupError(_ message: String) -> NSError {

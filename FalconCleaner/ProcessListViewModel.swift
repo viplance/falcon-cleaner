@@ -19,6 +19,7 @@ final class ProcessListViewModel: ObservableObject {
     @Published var hasLoaded: Bool = false
     @Published var sortOption: ProcessSortOption = .cpu
     @Published var searchText: String = ""
+    @Published var errorMessage: String?
     private var isRefreshing = false
 
     /// Processes after search filtering and sorting (largest load/usage on top).
@@ -35,11 +36,13 @@ final class ProcessListViewModel: ObservableObject {
         switch sortOption {
         case .cpu:
             return filtered.sorted {
-                $0.cpu != $1.cpu ? $0.cpu > $1.cpu : $0.memory > $1.memory
+                let left = $0.cpu ?? -1, right = $1.cpu ?? -1
+                return left != right ? left > right : $0.pid < $1.pid
             }
         case .memory:
             return filtered.sorted {
-                $0.memory != $1.memory ? $0.memory > $1.memory : $0.cpu > $1.cpu
+                let left = $0.memory ?? -1, right = $1.memory ?? -1
+                return left != right ? left > right : $0.pid < $1.pid
             }
         }
     }
@@ -54,6 +57,7 @@ final class ProcessListViewModel: ObservableObject {
         }
         let result = await ProcessScanner.shared.scan()
         guard !Task.isCancelled else { return }
+        errorMessage = result.errorMessage
         processes = result.processes
         load = result.load
         // Drop selections for processes that no longer exist.
@@ -75,6 +79,7 @@ final class ProcessListViewModel: ObservableObject {
     }
 
     func killSelected() async {
+#if !APPSTORE
         guard !isKilling else { return }
         let pids = Array(selectedProcesses)
         guard !pids.isEmpty else { return }
@@ -88,5 +93,6 @@ final class ProcessListViewModel: ObservableObject {
         selectedProcesses.removeAll()
         await refresh()
         isKilling = false
+#endif
     }
 }

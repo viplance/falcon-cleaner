@@ -35,6 +35,9 @@ struct AppInfoHint: View {
             Text(app.infoHint).font(.callout)
 
         case .brew:
+#if APPSTORE
+            Text(app.infoHint).font(.callout)
+#else
             if let description = brewDescription, !description.isEmpty {
                 // Cap width so long descriptions wrap instead of stretching the popover.
                 Text(description).font(.callout).frame(maxWidth: 320, alignment: .leading)
@@ -44,6 +47,7 @@ struct AppInfoHint: View {
             } else {
                 Text("Loading…").font(.callout).foregroundColor(.secondary)
             }
+#endif
 
         case .startup:
             let hasVendor = (startupDetails?.signer?.isEmpty == false)
@@ -63,8 +67,12 @@ struct AppInfoHint: View {
     private func load() async {
         switch app.type {
         case .brew:
+#if APPSTORE
+            brewLoaded = true
+#else
             brewDescription = await BrewInspector.shared.descriptionAsync(for: app.name)
             brewLoaded = true
+#endif
         case .startup:
             if let path = app.launchProgramPath {
                 startupDetails = await ProcessInspector.shared.detailsAsync(forPath: path)

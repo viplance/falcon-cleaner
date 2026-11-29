@@ -30,6 +30,27 @@ class AppListViewModel: ObservableObject {
     @Published var cleanupErrorMessage: String?
 #if APPSTORE
     @Published private(set) var relatedLibraryURL: URL?
+    @Published private(set) var homebrewURL: URL?
+
+    func includeHomebrew() async {
+        guard !isScanning, !isCleaning else { return }
+        isCleaning = true
+        do {
+#if arch(arm64)
+            let defaultURL = URL(fileURLWithPath: "/opt/homebrew", isDirectory: true)
+#else
+            let defaultURL = URL(fileURLWithPath: "/usr/local", isDirectory: true)
+#endif
+            homebrewURL = try await SandboxFileAccess.shared.authorize(directory: defaultURL, choosingHomebrew: true)
+            isCleaning = false
+            await scan()
+        } catch is CancellationError {
+            progressMessage = "Homebrew access cancelled."
+        } catch {
+            cleanupErrorMessage = error.localizedDescription
+        }
+        isCleaning = false
+    }
 
     func includeAppData() async {
         guard !isScanning, !isCleaning else { return }
@@ -58,7 +79,7 @@ class AppListViewModel: ObservableObject {
         AppCategory.allCases.filter { category in
             switch category {
 #if APPSTORE
-            case .brew, .startup, .processes: return false
+            case .startup: return false
 #else
             case .brew: return isHomebrewInstalled
 #endif
@@ -123,15 +144,18 @@ class AppListViewModel: ObservableObject {
             progressMessage = ""
         }
         isHomebrewInstalled = await Task.detached { AppScanner.isHomebrewInstalled() }.value
+#if !APPSTORE
         if !isHomebrewInstalled, selectedCategory == .brew {
             selectedCategory = .all
         }
+#endif
         // Task.detached guarantees the whole scan (incl. its heavy synchronous prologue)
         // runs off the main thread, so the UI never freezes.
 #if APPSTORE
         let libraryURL = relatedLibraryURL
+        let brewURL = homebrewURL
         let scannedApps = await Task.detached {
-            await AppScanner.shared.scanInstalledApps(relatedLibraryURL: libraryURL)
+            await AppScanner.shared.scanInstalledApps(relatedLibraryURL: libraryURL, homebrewURL: brewURL)
         }.value
 #else
         let scannedApps = await Task.detached { await AppScanner.shared.scanInstalledApps() }.value
@@ -157,8 +181,9 @@ class AppListViewModel: ObservableObject {
     
     func cleanupSelected(/* permanently: Bool = false */) async {
         guard !isCleaning, !isScanning else { return }
-        isCleaning = true
         let appsToCleanup = apps.filter { selectedApps.contains($0.id) }
+        guard !appsToCleanup.isEmpty else { return }
+        isCleaning = true
         cleanupErrorMessage = nil
         var failed: [String] = []
         var cancelled = false
@@ -172,10 +197,8 @@ class AppListViewModel: ObservableObject {
             progressMessage = "Cleaning up \(app.name)..."
             do {
                 // try await AppManager.shared.cleanup(app: app, permanently: permanently)
-                try await AppManager.shared.cleanup(app: app)
-                if app.type != .brew && !app.isDanglingRegistration {
-                    trashedAny = true
-                }
+                let movedToTrash = try await AppManager.shared.cleanup(app: app)
+                trashedAny = trashedAny || movedToTrash
                 apps.removeAll { $0.id == app.id }
                 selectedApps.remove(app.id)
             } catch is CancellationError {
@@ -189,7 +212,7 @@ class AppListViewModel: ObservableObject {
 
         isCleaning = false
         if !failed.isEmpty {
-            progressMessage = "Some items could not be removed."
+            progressMessage = "Cleanup needs attention."
             cleanupErrorMessage = failed.joined(separator: "\n\n")
         } else if cancelled {
             progressMessage = trashedAny
@@ -202,11 +225,18 @@ class AppListViewModel: ObservableObject {
             progressMessage = "Permanent deletion finished."
         */
         } else {
+#if APPSTORE
+            progressMessage = "The selected items were already absent."
+#else
             progressMessage = "Cleanup finished!"
+#endif
         }
     }
     
     func toggleSelection(for id: UUID) {
+#if APPSTORE
+        guard apps.first(where: { $0.id == id })?.type != .brew else { return }
+#endif
         if selectedApps.contains(id) {
             selectedApps.remove(id)
         } else {
@@ -215,7 +245,11 @@ class AppListViewModel: ObservableObject {
     }
     
     func selectAll() {
+#if APPSTORE
+        selectedApps = Set(filteredApps.filter { $0.type != .brew }.map { $0.id })
+#else
         selectedApps = Set(filteredApps.map { $0.id })
+#endif
     }
     
     func deselectAll() {

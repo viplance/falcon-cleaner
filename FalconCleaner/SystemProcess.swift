@@ -5,9 +5,9 @@ import AppKit
 struct SystemProcess: Identifiable, Equatable {
     let id: Int32          // pid
     let name: String
-    let cpu: Double        // percent of the whole machine (normalized across all cores)
-    let coreCPU: Double    // percent of a single core (top's raw %CPU, can exceed 100%)
-    let memory: Int64      // resident memory in bytes
+    let cpu: Double?        // percent of the whole machine (normalized across all cores)
+    let coreCPU: Double?    // percent of a single core; nil until sampled or when access is denied
+    let memory: Int64?      // resident memory in bytes; nil when access is denied
     let icon: NSImage?
     let isApp: Bool        // true when it maps to a running GUI application
     var category: String? = nil
@@ -32,21 +32,19 @@ struct SystemProcess: Identifiable, Equatable {
     }
 }
 
-/// Overall system load shown in the Processes header (parsed from top's summary lines).
+/// Overall system load from native counters or top's summary lines.
 struct SystemLoad: Equatable {
-    let cpuUsedPercent: Double   // user + sys (i.e. 100 - idle)
-    let memoryUsed: Int64
+    let cpuUsedPercent: Double?   // user + sys (i.e. 100 - idle)
+    let memoryUsed: Int64?
     let memoryTotal: Int64
     let coreCount: Int
 
-    static let zero = SystemLoad(cpuUsedPercent: 0, memoryUsed: 0, memoryTotal: 0, coreCount: 0)
+    static let zero = SystemLoad(cpuUsedPercent: nil, memoryUsed: nil, memoryTotal: 0, coreCount: 0)
 
     var summary: String {
-        let used = ByteCountFormatter.string(fromByteCount: memoryUsed, countStyle: .memory)
+        let used = memoryUsed.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .memory) } ?? "—"
         let total = ByteCountFormatter.string(fromByteCount: memoryTotal, countStyle: .memory)
-        let cpuPart = coreCount > 0
-            ? String(format: "CPU %.0f%% of %d cores", cpuUsedPercent, coreCount)
-            : String(format: "CPU %.0f%%", cpuUsedPercent)
+        let cpuPart = cpuUsedPercent.map { String(format: "CPU %.0f%% of %d cores", $0, coreCount) } ?? "CPU —"
         return "\(cpuPart)  ·  Memory \(used) / \(total)"
     }
 }

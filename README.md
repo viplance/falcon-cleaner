@@ -123,7 +123,13 @@ that application's files intact; previously cleaned applications remain in the T
 Use **Include App Data…** before cleaning to grant access to your user Library and
 rescan for accessible related files. Without this access, only the app bundles are
 included. Grants last until you quit Falcon Cleaner and must be renewed next session.
-The App Store build does not offer Homebrew, Startup, or Processes management and
+Processes uses BSD and Mach APIs in the App Store build to list foreground and background
+processes, including Homebrew services, with CPU usage and resident memory where macOS
+permits access. CPU needs two samples. Unavailable readings display an em dash.
+Open Activity Monitor from this section to terminate processes.
+The Brew section lists formulae and casks after **Allow Homebrew Access…** grants access
+to the installation folder. Package removal uses `brew uninstall` in Terminal.
+The App Store build does not offer Startup management and
 asks you to quit a running application before cleaning it. Files requiring administrator
 privileges cannot be removed by this build; failures remain visible for review.
 

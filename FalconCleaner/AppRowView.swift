@@ -5,6 +5,14 @@ struct AppRowView: View {
     let isSelected: Bool
     let toggleSelection: () -> Void
 
+    private var allowsSelection: Bool {
+#if APPSTORE
+        return app.type != .brew
+#else
+        return true
+#endif
+    }
+
     /// Secondary line under the app name. Apps outside the standard folders show where
     /// they live, since that is what explains their presence in the list.
     private var subtitle: String {
@@ -24,6 +32,7 @@ struct AppRowView: View {
             .toggleStyle(CheckboxToggleStyle())
             .labelsHidden()
             .pointingHandCursor()
+            .disabled(!allowsSelection)
             
             if app.type == .brew {
                 Image(systemName: "mug.fill")
@@ -102,8 +111,8 @@ struct AppRowView: View {
         .background(isSelected ? Color.accentColor.opacity(0.1) : Color.clear)
         .contentShape(Rectangle())
         .onTapGesture {
-            toggleSelection()
+            if allowsSelection { toggleSelection() }
         }
-        .pointingHandCursor()
+        .pointingHandCursor(when: allowsSelection)
     }
 }

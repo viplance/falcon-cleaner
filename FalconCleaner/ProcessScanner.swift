@@ -1,32 +1,54 @@
 import Foundation
 import AppKit
 
-/// Scans running processes via `top` and enriches them with app icons/names.
+/// Uses native sampling in App Sandbox and top in the Developer ID build.
 final class ProcessScanner {
     static let shared = ProcessScanner()
     private init() {}
 
     private struct RawProcess {
         let pid: Int32
-        let cpu: Double
-        let memory: Int64
+        let cpu: Double?
+        let memory: Int64?
         let name: String
     }
 
     struct ScanResult {
         let processes: [SystemProcess]
         let load: SystemLoad
+        var errorMessage: String? = nil
     }
 
     func scan() async -> ScanResult {
+#if APPSTORE
+        do {
+            let snapshot = try await NativeProcessScanner.shared.scan()
+            let cores = max(1, ProcessInfo.processInfo.activeProcessorCount)
+            let items = snapshot.entries.map {
+                RawProcess(pid: $0.pid, cpu: $0.coreCPU, memory: $0.memory, name: $0.name)
+            }
+            let paths = Dictionary(uniqueKeysWithValues: snapshot.entries.compactMap { entry in
+                entry.path.map { (entry.pid, $0) }
+            })
+            let processes = attachAppInfo(items, paths: paths)
+            return ScanResult(processes: processes,
+                              load: SystemLoad(cpuUsedPercent: snapshot.cpu, memoryUsed: snapshot.memoryUsed,
+                                               memoryTotal: snapshot.memoryTotal, coreCount: cores))
+        } catch {
+            return ScanResult(processes: [], load: .zero,
+                              errorMessage: "Could not read processes. \(error.localizedDescription)")
+        }
+#else
         async let topOutput = runTop()
         async let pathMap = runPS()
         let (raw, load) = parse(await topOutput)
         let paths = await pathMap
         let processes = await MainActor.run { attachAppInfo(raw, paths: paths) }
         return ScanResult(processes: processes, load: load)
+#endif
     }
 
+#if !APPSTORE
     /// Maps pid -> full executable path via `ps` (works for root-owned processes too).
     private func runPS() async -> [Int32: String] {
         let output: String = await withCheckedContinuation { continuation in
@@ -180,6 +202,8 @@ final class ProcessScanner {
         return Int64(value * multiplier)
     }
 
+#endif
+
     // MARK: - App enrichment
 
     @MainActor
@@ -194,7 +218,7 @@ final class ProcessScanner {
 
         return items.map { item in
             let path = paths[item.pid]
-            let machineCPU = item.cpu / coreCount
+            let machineCPU = item.cpu.map { $0 / coreCount }
             if let app = appsByPid[item.pid] {
                 var category: String?
                 var developer: String?

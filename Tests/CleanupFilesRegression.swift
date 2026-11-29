@@ -25,6 +25,9 @@ struct CleanupFilesRegression {
         let related = try fixture("Example.plist")
         let missing = root.appendingPathComponent("missing")
         check(try !CleanupFiles.exists(missing))
+        check(try !CleanupFiles.moveToTrash([missing], using: { _ in
+            fatalError("An absent item must not be moved")
+        }))
 #if APPSTORE
         check(SandboxFileAccess.contains(root.appendingPathComponent("child"), in: root))
         check(!SandboxFileAccess.contains(URL(fileURLWithPath: root.path + "-neighbor"), in: root))
@@ -39,6 +42,15 @@ struct CleanupFilesRegression {
             try CleanupFiles.moveToTrash([app], using: { _ in })
         }
         check(unchanged.contains(app.path))
+        check(!unchanged.contains("App Management"))
+
+        let deniedBundle = try expectFailure {
+            try CleanupFiles.moveToTrash([app], using: { _ in
+                throw NSError(domain: NSPOSIXErrorDomain, code: Int(EPERM))
+            })
+        }
+        check(deniedBundle.contains("App Management"))
+        check(try CleanupFiles.exists(app))
 
         // A related-file failure must be surfaced even after the bundle is removed.
         let partial = try expectFailure {
@@ -50,8 +62,9 @@ struct CleanupFilesRegression {
         check(try !CleanupFiles.exists(app))
         check(try CleanupFiles.exists(related))
         check(partial.contains(related.path))
+        check(!partial.contains("App Management"))
         // Retrying a partially completed cleanup skips the absent bundle.
-        try CleanupFiles.moveToTrash([app, related], using: { try fm.removeItem(at: $0) })
+        check(try CleanupFiles.moveToTrash([app, related], using: { try fm.removeItem(at: $0) }))
 
         let locked = root.appendingPathComponent("locked")
         try fm.createDirectory(at: locked, withIntermediateDirectories: true)

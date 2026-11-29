@@ -1,9 +1,11 @@
 import SwiftUI
+import AppKit
 
 struct ProcessListView: View {
     @StateObject private var viewModel = ProcessListViewModel()
     @State private var showingKillConfirmation = false
     @State private var isWindowActive = false
+    @State private var activityMonitorError: String?
 
     private var shouldAutoRefresh: Bool {
         isWindowActive && !showingKillConfirmation && !viewModel.isKilling
@@ -59,6 +61,20 @@ struct ProcessListView: View {
             .cornerRadius(8)
             .padding()
 
+#if APPSTORE
+            HStack {
+                Text("CPU updates after two samples. — means macOS has restricted access. Use Activity Monitor to force quit processes.")
+                    .font(.callout)
+                Spacer()
+                Button("Open Activity Monitor") {
+                    openActivityMonitor()
+                }
+                .pointingHandCursor()
+            }
+            .padding(.horizontal)
+            .padding(.bottom)
+#endif
+
             // Content
             ZStack {
                 if viewModel.isLoading && !viewModel.hasLoaded {
@@ -67,6 +83,10 @@ struct ProcessListView: View {
                         Text("Reading running processes...")
                             .foregroundColor(.secondary)
                     }
+                } else if let error = viewModel.errorMessage {
+                    Text(error)
+                        .foregroundColor(.secondary)
+                        .padding()
                 } else if viewModel.visibleProcesses.isEmpty {
                     VStack(spacing: 16) {
                         Image(systemName: "cpu")
@@ -103,11 +123,17 @@ struct ProcessListView: View {
             // Footer
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
+#if APPSTORE
+                    Text("\(viewModel.visibleProcesses.count) processes")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+#else
                     Text(viewModel.selectedProcesses.isEmpty
                          ? "\(viewModel.visibleProcesses.count) processes"
                          : "\(viewModel.selectedProcesses.count) selected")
                         .font(.subheadline)
                         .foregroundColor(.secondary)
+#endif
 
                     if viewModel.hasLoaded {
                         Text(shouldAutoRefresh && !viewModel.isHoveringList
@@ -119,6 +145,7 @@ struct ProcessListView: View {
 
                 Spacer()
 
+#if !APPSTORE
                 Button("Deselect All") {
                     viewModel.deselectAll()
                 }
@@ -135,10 +162,12 @@ struct ProcessListView: View {
                 .tint(.red)
                 .pointingHandCursor()
                 .disabled(viewModel.selectedProcesses.isEmpty || viewModel.isKilling)
+#endif
             }
             .padding()
             .background(.ultraThinMaterial)
         }
+#if !APPSTORE
         .alert("Kill Processes", isPresented: $showingKillConfirmation) {
             Button("Cancel", role: .cancel) { }
             Button("Kill", role: .destructive) {
@@ -146,6 +175,15 @@ struct ProcessListView: View {
             }
         } message: {
             Text("Force-quit \(viewModel.selectedProcesses.count) selected process(es)? Unsaved work in those processes will be lost. Root-owned processes will ask for your password.")
+        }
+#endif
+        .alert("Could Not Open Activity Monitor", isPresented: Binding(
+            get: { activityMonitorError != nil },
+            set: { if !$0 { activityMonitorError = nil } }
+        )) {
+            Button("OK", role: .cancel) { activityMonitorError = nil }
+        } message: {
+            Text(activityMonitorError ?? "")
         }
         .background(WindowActivityObserver(isActive: $isWindowActive))
         .task(id: shouldAutoRefresh) {
@@ -164,6 +202,18 @@ struct ProcessListView: View {
                 } catch {
                     return
                 }
+            }
+        }
+    }
+
+    private func openActivityMonitor() {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.ActivityMonitor") else {
+            activityMonitorError = "Activity Monitor could not be found. Open it from Applications → Utilities."
+            return
+        }
+        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) { _, error in
+            if let error {
+                Task { @MainActor in activityMonitorError = error.localizedDescription }
             }
         }
     }

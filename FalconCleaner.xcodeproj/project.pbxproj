@@ -255,7 +255,7 @@
 				CODE_SIGN_ENTITLEMENTS = FalconCleaner/FalconCleaner.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 12;
 				DEVELOPMENT_TEAM = W37L5728Y6;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -264,6 +264,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Falcon Cleaner";
 				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Falcon Cleaner needs permission to send Apple events to Finder to safely move applications to the Trash.";
+				INFOPLIST_FILE = "FalconCleaner-Info.plist";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Dzmitry Sharko. All rights reserved.";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -292,7 +293,7 @@
 				CODE_SIGN_ENTITLEMENTS = FalconCleaner/FalconCleaner.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 12;
 				DEVELOPMENT_TEAM = W37L5728Y6;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -301,6 +302,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Falcon Cleaner";
 				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Falcon Cleaner needs permission to send Apple events to Finder to safely move applications to the Trash.";
+				INFOPLIST_FILE = "FalconCleaner-Info.plist";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Dzmitry Sharko. All rights reserved.";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				LD_RUNPATH_SEARCH_PATHS = (

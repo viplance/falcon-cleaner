@@ -1,4 +1,4 @@
-Falcon Cleaner 1.2.5 (9) — review notes
+Falcon Cleaner 1.2.5 (12) — review notes
 
 Guideline 5.2.5 — icon revision:
 
@@ -29,4 +29,10 @@ be removed; the app shows an error that remains until dismissed. Canceling acces
 the current application's files unchanged. Any earlier items in a batch that were
 already moved remain in the Trash.
 
-Homebrew, startup services and process management are not offered in this sandboxed build.
+Processes lists foreground and background processes using public BSD and Mach APIs,
+with CPU usage and resident memory where macOS permits access, search, sorting, and
+automatic refresh. CPU needs two samples; restricted readings display an em dash.
+Open Activity Monitor launches the macOS utility for process termination.
+The Brew section lists installed formulae and casks after Allow Homebrew Access…
+grants access to the installation folder. Package removal uses brew uninstall in Terminal.
+Startup management is not offered in this sandboxed build.
