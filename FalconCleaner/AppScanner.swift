@@ -4,10 +4,10 @@ import UniformTypeIdentifiers
 
 // nonisolated so the heavy scan (bundle sizes, brew subprocesses, Library lookups) runs off
 // the main thread instead of freezing the UI — the project defaults types to @MainActor.
-nonisolated final class AppScanner {
+nonisolated final class AppScanner: Sendable {
     static let shared = AppScanner()
     
-    private let fileManager = FileManager.default
+    private var fileManager: FileManager { .default }
 
     private var userApplicationsURL: URL? {
 #if APPSTORE
@@ -17,13 +17,26 @@ nonisolated final class AppScanner {
 #endif
     }
 
-    static func isHomebrewInstalled() -> Bool {
 #if APPSTORE
-        return false
+    private static var homebrewPrefixes: [URL] {
+#if arch(arm64)
+        let paths = ["/opt/homebrew", "/usr/local"]
 #else
-        return brewBinaryPath() != nil
+        let paths = ["/usr/local", "/opt/homebrew"]
 #endif
+        return paths.map { URL(fileURLWithPath: $0, isDirectory: true) }
     }
+
+    static var defaultHomebrewPrefix: URL { homebrewPrefixes[0] }
+
+    static func detectedHomebrewPrefix() -> URL? {
+        homebrewPrefixes.first { prefix in
+            FileManager.default.fileExists(atPath: prefix.appendingPathComponent("bin/brew").path)
+        }
+    }
+#else
+    static func isHomebrewInstalled() -> Bool { brewBinaryPath() != nil }
+#endif
     
     func scanInstalledApps(relatedLibraryURL: URL? = nil, homebrewURL: URL? = nil) async -> [AppInfo] {
         let appDirs = [

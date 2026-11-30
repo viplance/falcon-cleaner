@@ -2,7 +2,7 @@ import Foundation
 
 /// Turns an LSApplicationCategoryType into a readable role, e.g.
 /// "public.app-category.developer-tools" -> "Developer Tools".
-func humanCategory(_ raw: String?) -> String? {
+nonisolated func humanCategory(_ raw: String?) -> String? {
     guard let raw = raw, let last = raw.split(separator: ".").last else { return nil }
     let words = last.split(separator: "-").map { $0.prefix(1).uppercased() + $0.dropFirst() }
     let result = words.joined(separator: " ")
@@ -11,7 +11,7 @@ func humanCategory(_ raw: String?) -> String? {
 
 /// Extracts the vendor/maker from an NSHumanReadableCopyright string, e.g.
 /// "© 2024 Zoom Video Communications, Inc. All rights reserved." -> "Zoom Video Communications, Inc."
-func vendorFromCopyright(_ copyright: String?) -> String? {
+nonisolated func vendorFromCopyright(_ copyright: String?) -> String? {
     guard var s = copyright else { return nil }
     for phrase in ["All rights reserved", "All Rights Reserved"] {
         s = s.replacingOccurrences(of: phrase, with: "")

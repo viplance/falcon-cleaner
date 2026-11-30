@@ -53,8 +53,15 @@ struct DiskBrowserView: View {
                     Label(viewModel.isRefreshing ? "Refreshing..." : "Refresh", systemImage: "arrow.clockwise")
                 }
                 .pointingHandCursor()
-                .disabled(viewModel.isLoading || viewModel.isDeleting || viewModel.isRefreshing || showingDeleteConfirmation)
+                .disabled(viewModel.requiresFolderAccess || viewModel.isLoading || viewModel.isDeleting ||
+                          viewModel.isRefreshing || viewModel.isChoosingFolder || showingDeleteConfirmation)
                 .help("Refresh this folder and recalculate its sizes")
+
+#if APPSTORE
+                if !viewModel.requiresFolderAccess && viewModel.folderReadError == nil {
+                    chooseFolderButton
+                }
+#endif
 
                 if viewModel.isCalculatingSizes {
                     ProgressView().controlSize(.small)
@@ -97,9 +104,18 @@ struct DiskBrowserView: View {
                             .resizable().scaledToFit()
                             .frame(width: 56, height: 56)
                             .foregroundColor(.secondary.opacity(0.5))
-                        Text("This folder is empty or not accessible")
+                        Text(emptyTitle)
                             .font(.title3)
                             .foregroundColor(.secondary)
+                        if let error = viewModel.folderReadError {
+                            Text(error)
+                                .foregroundColor(.secondary)
+                        }
+#if APPSTORE
+                        if viewModel.requiresFolderAccess || viewModel.folderReadError != nil {
+                            chooseFolderButton
+                        }
+#endif
                     }
                 } else {
                     ScrollView {
@@ -125,11 +141,13 @@ struct DiskBrowserView: View {
             // Footer
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(viewModel.selected.isEmpty
-                         ? "\(viewModel.entries.count) items"
-                         : "\(viewModel.selected.count) selected")
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
+                    if !viewModel.isLoading && !viewModel.requiresFolderAccess && viewModel.folderReadError == nil {
+                        Text(viewModel.selected.isEmpty
+                             ? "\(viewModel.entries.count) items"
+                             : "\(viewModel.selected.count) selected")
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                    }
                     if !viewModel.statusMessage.isEmpty {
                         Text(viewModel.statusMessage)
                             .font(.caption)
@@ -155,7 +173,7 @@ struct DiskBrowserView: View {
                 .controlSize(.large)
                 .tint(.red)
                 .pointingHandCursor()
-                .disabled(viewModel.selected.isEmpty || viewModel.isDeleting || viewModel.isLoading || viewModel.isRefreshing)
+                .disabled(viewModel.selected.isEmpty || viewModel.isDeleting || viewModel.isLoading || viewModel.isRefreshing || viewModel.isChoosingFolder)
             }
             .padding()
             .background(.ultraThinMaterial)
@@ -180,4 +198,21 @@ struct DiskBrowserView: View {
             Text("Move \(viewModel.selected.count) selected item(s) to the Trash? You can restore them from the Trash if needed.")
         }
     }
+
+    private var emptyTitle: String {
+        if viewModel.requiresFolderAccess { return "Choose a folder to browse in Disk" }
+        return viewModel.folderReadError == nil ? "This folder is empty" : "Could not read this folder"
+    }
+
+#if APPSTORE
+    private var chooseFolderButton: some View {
+        Button {
+            Task { await viewModel.chooseFolder() }
+        } label: {
+            Label("Choose Folder…", systemImage: "folder")
+        }
+        .disabled(viewModel.isDeleting || viewModel.isChoosingFolder || showingDeleteConfirmation)
+        .pointingHandCursor()
+    }
+#endif
 }

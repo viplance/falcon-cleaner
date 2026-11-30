@@ -1,7 +1,7 @@
 import Foundation
 import Security
 
-struct ProcessDetails: Equatable {
+nonisolated struct ProcessDetails: Equatable, Sendable {
     var signer: String?        // vendor from the code signature (e.g. "Bitdefender SRL")
     var enclosingApp: String?  // app bundle the executable lives in, if any
 }
@@ -20,13 +20,13 @@ final class ProcessInspector {
         return details
     }
 
-    private static func compute(forPath path: String) -> ProcessDetails {
+    private nonisolated static func compute(forPath path: String) -> ProcessDetails {
         ProcessDetails(signer: signer(forPath: path), enclosingApp: enclosingApp(forPath: path))
     }
 
     // MARK: - Code signature
 
-    private static func signer(forPath path: String) -> String? {
+    private nonisolated static func signer(forPath path: String) -> String? {
         let url = URL(fileURLWithPath: path) as CFURL
         var staticCode: SecStaticCode?
         guard SecStaticCodeCreateWithPath(url, [], &staticCode) == errSecSuccess,
@@ -44,7 +44,7 @@ final class ProcessInspector {
         return cleanSigner(summary)
     }
 
-    private static func cleanSigner(_ summary: String) -> String? {
+    private nonisolated static func cleanSigner(_ summary: String) -> String? {
         if summary == "Software Signing" || summary.hasPrefix("Apple") { return "Apple" }
         var s = summary
         for prefix in ["Developer ID Application: ", "Apple Development: ",
@@ -59,7 +59,7 @@ final class ProcessInspector {
 
     // MARK: - Enclosing app
 
-    private static func enclosingApp(forPath path: String) -> String? {
+    private nonisolated static func enclosingApp(forPath path: String) -> String? {
         guard let range = path.range(of: ".app/") else { return nil }
         let appPath = String(path[path.startIndex..<range.lowerBound]) + ".app"
         guard let bundle = Bundle(url: URL(fileURLWithPath: appPath)) else { return nil }

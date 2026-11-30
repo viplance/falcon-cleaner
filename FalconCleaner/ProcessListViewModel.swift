@@ -86,9 +86,9 @@ final class ProcessListViewModel: ObservableObject {
 
         isKilling = true
         // Kill user-owned processes directly; escalate the rest with one admin prompt.
-        let needPrivileged = await Task.detached { ProcessManager.shared.kill(pids: pids) }.value
+        let needPrivileged = await ProcessManager.shared.kill(pids: pids)
         if !needPrivileged.isEmpty {
-            await Task.detached { ProcessManager.shared.privilegedKill(pids: needPrivileged) }.value
+            await ProcessManager.shared.privilegedKill(pids: needPrivileged)
         }
         selectedProcesses.removeAll()
         await refresh()

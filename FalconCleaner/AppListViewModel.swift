@@ -31,25 +31,29 @@ class AppListViewModel: ObservableObject {
 #if APPSTORE
     @Published private(set) var relatedLibraryURL: URL?
     @Published private(set) var homebrewURL: URL?
+    @Published private(set) var homebrewAccessError: String?
+    private var didRequestHomebrewAccess = false
 
     func includeHomebrew() async {
-        guard !isScanning, !isCleaning else { return }
+        guard !isScanning, !isCleaning, homebrewURL == nil else { return }
         isCleaning = true
-        do {
-#if arch(arm64)
-            let defaultURL = URL(fileURLWithPath: "/opt/homebrew", isDirectory: true)
-#else
-            let defaultURL = URL(fileURLWithPath: "/usr/local", isDirectory: true)
-#endif
-            homebrewURL = try await SandboxFileAccess.shared.authorize(directory: defaultURL, choosingHomebrew: true)
-            isCleaning = false
-            await scan()
-        } catch is CancellationError {
-            progressMessage = "Homebrew access cancelled."
-        } catch {
-            cleanupErrorMessage = error.localizedDescription
-        }
+        let prefix = AppScanner.detectedHomebrewPrefix() ?? AppScanner.defaultHomebrewPrefix
+        await requestHomebrewAccess(at: prefix)
         isCleaning = false
+        progressMessage = ""
+        if homebrewURL != nil { await scan() }
+    }
+
+    private func requestHomebrewAccess(at prefix: URL) async {
+        didRequestHomebrewAccess = true
+        homebrewAccessError = nil
+        progressMessage = "Waiting for access to Homebrew…"
+        do {
+            homebrewURL = try await SandboxFileAccess.shared.authorize(directory: prefix, choosingHomebrew: true)
+        } catch is CancellationError {
+        } catch {
+            homebrewAccessError = error.localizedDescription
+        }
     }
 
     func includeAppData() async {
@@ -73,13 +77,16 @@ class AppListViewModel: ObservableObject {
     @Published var searchText: String = ""
     @Published var selectedCategory: AppCategory = .all
     @Published var sortOption: SortOption = .size
-    @Published private(set) var isHomebrewInstalled: Bool = AppScanner.isHomebrewInstalled()
+#if !APPSTORE
+    @Published private(set) var isHomebrewInstalled = AppScanner.isHomebrewInstalled()
+#endif
 
     var availableCategories: [AppCategory] {
         AppCategory.allCases.filter { category in
             switch category {
 #if APPSTORE
             case .startup: return false
+            case .brew: return homebrewURL != nil
 #else
             case .brew: return isHomebrewInstalled
 #endif
@@ -143,8 +150,18 @@ class AppListViewModel: ObservableObject {
             isScanning = false
             progressMessage = ""
         }
+#if APPSTORE
+        if selectedCategory == .all, !didRequestHomebrewAccess {
+            let prefix = await Task.detached { AppScanner.detectedHomebrewPrefix() }.value
+            guard !Task.isCancelled else { return }
+            if let prefix, selectedCategory == .all {
+                await requestHomebrewAccess(at: prefix)
+                guard !Task.isCancelled else { return }
+                progressMessage = "Scanning for applications..."
+            }
+        }
+#else
         isHomebrewInstalled = await Task.detached { AppScanner.isHomebrewInstalled() }.value
-#if !APPSTORE
         if !isHomebrewInstalled, selectedCategory == .brew {
             selectedCategory = .all
         }
@@ -168,9 +185,11 @@ class AppListViewModel: ObservableObject {
         selectedApps = Set(scannedApps.filter { selectedPaths.contains($0.path.standardizedFileURL.path) }
             .map { $0.id })
         // Prefetch Homebrew descriptions once so hovering a package is instant.
+#if !APPSTORE
         if isHomebrewInstalled {
             BrewInspector.shared.prefetchAll(apps.filter { $0.type == .brew }.map { $0.name })
         }
+#endif
         // The Other Locations tab disappears when nothing is found there; fall back to All
         // so the list is never left showing an empty category.
         if selectedCategory == .other, !apps.contains(where: { $0.type == .registered }) {

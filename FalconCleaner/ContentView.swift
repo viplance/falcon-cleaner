@@ -71,18 +71,10 @@ struct ContentView: View {
             VStack(spacing: 0) {
 #if APPSTORE
                 if viewModel.selectedCategory == .brew {
-                    HStack {
-                        Text(viewModel.homebrewURL == nil
-                             ? "Allow access to your Homebrew folder to list installed formulae and casks."
-                             : "Homebrew packages are listed. Use brew uninstall in Terminal to remove packages and their managed links.")
-                            .font(.callout)
-                        Spacer()
-                        Button("Allow Homebrew Access…") {
-                            Task { await viewModel.includeHomebrew() }
-                        }
-                        .disabled(viewModel.isScanning || viewModel.isCleaning || confirmedCleanup)
-                    }
-                    .padding()
+                    Text("Use brew uninstall in Terminal to remove packages and their managed links.")
+                        .font(.callout)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding()
                 } else {
                     HStack {
                         Text(viewModel.relatedLibraryURL == nil
@@ -96,6 +88,13 @@ struct ContentView: View {
                         .disabled(viewModel.isScanning || viewModel.isCleaning || confirmedCleanup || viewModel.relatedLibraryURL != nil)
                     }
                     .padding()
+                }
+
+                if viewModel.selectedCategory == .all, let error = viewModel.homebrewAccessError {
+                    Text(error)
+                        .font(.callout)
+                        .foregroundColor(.secondary)
+                        .padding(.horizontal)
                 }
 #endif
                 // Header / Search Bar
@@ -124,6 +123,16 @@ struct ContentView: View {
                     .pointingHandCursor()
                     .disabled(viewModel.isScanning || viewModel.isCleaning || showingConfirmation || confirmedCleanup)
                     .help("Rescan applications and their related files")
+
+#if APPSTORE
+                    if viewModel.selectedCategory == .all && viewModel.homebrewURL == nil {
+                        Button("Choose Homebrew Folder…") {
+                            Task { await viewModel.includeHomebrew() }
+                        }
+                        .pointingHandCursor()
+                        .disabled(viewModel.isScanning || viewModel.isCleaning || showingConfirmation || confirmedCleanup)
+                    }
+#endif
 
                     if viewModel.selectedCategory != .startup {
                         Menu {

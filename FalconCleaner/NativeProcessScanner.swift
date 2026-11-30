@@ -63,7 +63,9 @@ actor NativeProcessScanner {
             }
             var pathBytes = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
             let pathLength = proc_pidpath(pid, &pathBytes, UInt32(pathBytes.count))
-            let path = pathLength > 0 ? String(cString: pathBytes) : nil
+            let path = pathLength > 0 ? pathBytes.withUnsafeBytes { bytes in
+                String(decoding: bytes.prefix(while: { $0 != 0 }), as: UTF8.self)
+            } : nil
             return Entry(pid: pid, name: path.map { URL(fileURLWithPath: $0).lastPathComponent } ?? name,
                          path: path, coreCPU: cpu, memory: memory)
         }
@@ -114,8 +116,9 @@ actor NativeProcessScanner {
                 host_statistics64(host, HOST_VM_INFO64, $0, &count)
             }
         }
-        guard result == KERN_SUCCESS else { return nil }
-        let free = (UInt64(info.free_count) + UInt64(info.speculative_count)) * UInt64(vm_kernel_page_size)
+        var pageSize: vm_size_t = 0
+        guard result == KERN_SUCCESS, host_page_size(host, &pageSize) == KERN_SUCCESS else { return nil }
+        let free = (UInt64(info.free_count) + UInt64(info.speculative_count)) * UInt64(pageSize)
         return Int64(clamping: ProcessInfo.processInfo.physicalMemory - min(free, ProcessInfo.processInfo.physicalMemory))
     }
 }

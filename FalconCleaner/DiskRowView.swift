@@ -40,10 +40,16 @@ struct DiskRowView: View {
             Spacer()
 
             // Items column — folders only.
-            Text(entry.isDirectory ? "\(entry.itemCount ?? 0) item\(entry.itemCount == 1 ? "" : "s")" : "")
-                .font(.subheadline)
-                .foregroundColor(.secondary)
-                .frame(width: 80, alignment: .trailing)
+            Group {
+                if let itemCount = entry.itemCount {
+                    Text("\(itemCount) item\(itemCount == 1 ? "" : "s")")
+                } else if entry.isDirectory {
+                    Text("—")
+                }
+            }
+            .font(.subheadline)
+            .foregroundColor(.secondary)
+            .frame(width: 80, alignment: .trailing)
 
             // Size column — files immediately, folders once computed.
             Group {

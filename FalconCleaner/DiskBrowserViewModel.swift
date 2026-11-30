@@ -33,18 +33,51 @@ final class DiskBrowserViewModel: ObservableObject {
     @Published var isCalculatingSizes = false
     @Published var currentSizingFolderID: String?
     @Published var statusMessage = ""
+    @Published private(set) var folderReadError: String?
+    @Published private(set) var isChoosingFolder = false
 
-    private let homeURL = FileManager.default.homeDirectoryForCurrentUser
+    private let homeURL: URL
     private var sizeTask: Task<Void, Never>?
     private var sizeScanID = UUID()
     private var loadTask: Task<Void, Never>?
     private var loadID = UUID()
 
     init() {
-        currentURL = FileManager.default.homeDirectoryForCurrentUser
+#if APPSTORE
+        let home = SandboxFileAccess.userHomeURL
+#else
+        let home = FileManager.default.homeDirectoryForCurrentUser
+#endif
+        homeURL = home
+        currentURL = home
     }
 
     var canGoUp: Bool { currentURL.path != "/" }
+
+    var requiresFolderAccess: Bool {
+#if APPSTORE
+        !SandboxFileAccess.shared.hasAccess(to: currentURL)
+#else
+        false
+#endif
+    }
+
+#if APPSTORE
+    func chooseFolder() async {
+        guard !isChoosingFolder, !isDeleting else { return }
+        isChoosingFolder = true
+        defer { isChoosingFolder = false }
+        do {
+            let chosen = try await SandboxFileAccess.shared.chooseDirectory(startingAt: currentURL)
+            FolderSizeCache.shared.invalidate(under: chosen)
+            navigate(to: chosen)
+        } catch is CancellationError {
+            return
+        } catch {
+            statusMessage = error.localizedDescription
+        }
+    }
+#endif
 
     /// Auto-sizing is limited to the user's home subtree. Elsewhere (/, /System, /Users of
     /// other accounts) recursive sizing scans the entire disk via firmlinks and is anyway
@@ -73,7 +106,7 @@ final class DiskBrowserViewModel: ObservableObject {
     }
 
     func refresh() {
-        guard !isLoading, !isDeleting, !isRefreshing else { return }
+        guard !isLoading, !isDeleting, !isRefreshing, !isChoosingFolder else { return }
         load(preservingSelection: true, invalidateSizes: true)
     }
 
@@ -84,22 +117,37 @@ final class DiskBrowserViewModel: ObservableObject {
         let requestID = loadID
         if !preservingSelection { selected.removeAll() }
         statusMessage = ""
+        folderReadError = nil
+        if requiresFolderAccess {
+            entries = []
+            selected.removeAll()
+            isLoading = false
+            loadTask = nil
+            return
+        }
         isLoading = true
         isRefreshing = invalidateSizes
         let url = currentURL
         if invalidateSizes { FolderSizeCache.shared.invalidate(under: url) }
         loadTask = Task {
-            let list = await Task.detached { DiskScanner.shared.listDirectory(url) }.value
+            let result = await Task.detached { Result { try DiskScanner.shared.listDirectory(url) } }.value
             guard !Task.isCancelled, self.loadID == requestID else { return }
-            self.entries = list
-            self.selected.formIntersection(Set(list.map { $0.id }))
             self.isLoading = false
             self.loadTask = nil
-            // Auto-size, but only inside the home tree — at the root the firmlinked system
-            // volume would make it scan the whole disk and freeze.
-            if self.isWithinHome {
-                self.calculateSizes()
-            } else {
+            switch result {
+            case .success(let list):
+                self.entries = list
+                self.selected.formIntersection(Set(list.map { $0.id }))
+                // Keep automatic sizing inside the home tree, where it won't walk the entire disk.
+                if self.isWithinHome {
+                    self.calculateSizes()
+                } else {
+                    self.isRefreshing = false
+                }
+            case .failure(let error):
+                self.folderReadError = error.localizedDescription
+                self.entries = []
+                self.selected.removeAll()
                 self.isRefreshing = false
             }
         }
@@ -112,7 +160,7 @@ final class DiskBrowserViewModel: ObservableObject {
         sizeTask?.cancel()
         sizeScanID = UUID()
         let scanID = sizeScanID
-        let folders = entries.filter { $0.isDirectory && $0.folderSize == nil }.map { ($0.id, $0.url) }
+        let folders = entries.filter { $0.itemCount != nil && $0.folderSize == nil }.map { ($0.id, $0.url) }
         guard !folders.isEmpty else {
             isCalculatingSizes = false
             isRefreshing = false
@@ -132,8 +180,9 @@ final class DiskBrowserViewModel: ObservableObject {
                 let size = await DiskScanner.shared.directorySize(url, isCancelled: { Task.isCancelled })
                 if Task.isCancelled { break }
                 await MainActor.run { [weak self] in
-                    guard let self else { return }
-                    guard self.sizeScanID == scanID else { return }
+                    guard let self, self.sizeScanID == scanID else { return }
+                    self.currentSizingFolderID = nil
+                    guard let size else { return }
                     // Commit the cache only while this scan is current. A cancelled scan
                     // must not repopulate entries invalidated by a newer refresh.
                     FolderSizeCache.shared.store(size, for: url.path, modDate: modDate)
@@ -174,6 +223,7 @@ final class DiskBrowserViewModel: ObservableObject {
     }
 
     func navigate(to url: URL) {
+        guard !isDeleting else { return }
         currentURL = url
         load()
     }
@@ -196,7 +246,7 @@ final class DiskBrowserViewModel: ObservableObject {
     }
 
     func deleteSelected(/* permanently: Bool = false */) async {
-        guard !isLoading, !isDeleting, !isRefreshing else { return }
+        guard !isLoading, !isDeleting, !isRefreshing, !isChoosingFolder else { return }
         let targets = entries.filter { selected.contains($0.id) }
         guard !targets.isEmpty else { return }
         isDeleting = true

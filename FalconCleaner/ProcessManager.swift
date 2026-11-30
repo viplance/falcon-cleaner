@@ -2,7 +2,7 @@ import Foundation
 import Darwin
 
 /// Terminates processes by pid, escalating to admin privileges for root-owned ones.
-final class ProcessManager {
+actor ProcessManager {
     static let shared = ProcessManager()
     private init() {}
 
