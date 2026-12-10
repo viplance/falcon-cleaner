@@ -122,7 +122,7 @@ folders in a macOS Open dialog before moving them to the Trash. Canceling leaves
 that application's files intact; previously cleaned applications remain in the Trash.
 Use **Include App Data…** before cleaning to grant access to your user Library and
 rescan for accessible related files. Without this access, only the app bundles are
-included. Grants last until you quit Falcon Cleaner and must be renewed next session.
+included. Folder permissions are saved securely and restored on subsequent launches.
 Processes uses BSD and Mach APIs in the App Store build to list foreground and background
 processes, including Homebrew services, with CPU usage and resident memory where macOS
 permits access. CPU needs two samples. Unavailable readings display an em dash.
@@ -172,10 +172,10 @@ Before resubmitting, test the signed sandboxed package on a separate Mac/user ac
 
 1. Install a disposable, user-owned app in Applications. Select it and click Clean Up.
    Confirm, allow access to Applications, and check that the actual bundle is in the Trash.
-2. Cancel the folder-access dialog in a new session: the app must remain on disk and selected.
+2. For a folder without saved access, cancel the folder-access dialog: the app must remain on disk and selected.
 3. Use Include App Data… to select your real user Library. Create a disposable app preference
    fixture, refresh, and verify that both the app and its matched preference reach the Trash.
 4. Try a running app and an item you cannot delete: a persistent error must explain the failure.
    A failed related file must not be reported as complete, even if the app bundle was moved.
-5. Quit and relaunch: folder access must be requested again. Repeat after installing as an
+5. Quit and relaunch: previously granted folder access must be restored without another prompt. Repeat after installing as an
    update to the previous App Store build. Test on macOS 27.0, the review environment.

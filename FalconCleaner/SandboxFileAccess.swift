@@ -2,11 +2,48 @@ import AppKit
 import Darwin
 
 #if APPSTORE
-/// Keep Powerbox grants alive for this session. No access is assumed on the next launch.
+/// Persist user-selected folder grants and keep their security scopes alive while running.
 @MainActor
 final class SandboxFileAccess {
     static let shared = SandboxFileAccess()
     private var directories: [URL] = []
+    private let defaults: UserDefaults
+    private static let bookmarksKey = "AuthorizedDirectoryBookmarks"
+    private static let homebrewPathKey = "AuthorizedHomebrewPath"
+
+    var homebrewURL: URL? {
+        guard let path = defaults.string(forKey: Self.homebrewPathKey) else { return nil }
+        return directories.first { $0.standardizedFileURL.path == path }
+    }
+
+    private init() {
+        defaults = .standard
+        let bookmarks = defaults.dictionary(forKey: Self.bookmarksKey) as? [String: Data] ?? [:]
+        var restored: [String: Data] = [:]
+        for (path, data) in bookmarks {
+            do {
+                var stale = false
+                let url = try URL(resolvingBookmarkData: data, options: [.withSecurityScope, .withoutUI],
+                                  relativeTo: nil, bookmarkDataIsStale: &stale)
+                guard url.startAccessingSecurityScopedResource() else { continue }
+                do {
+                    let refreshed = stale ? try url.bookmarkData(options: .withSecurityScope,
+                        includingResourceValuesForKeys: nil, relativeTo: nil) : data
+                    directories.append(url)
+                    restored[url.standardizedFileURL.path] = refreshed
+                    if defaults.string(forKey: Self.homebrewPathKey) == path {
+                        defaults.set(url.standardizedFileURL.path, forKey: Self.homebrewPathKey)
+                    }
+                } catch {
+                    url.stopAccessingSecurityScopedResource()
+                }
+            } catch {
+                // Invalid or revoked grants will be requested again when needed.
+                continue
+            }
+        }
+        defaults.set(restored, forKey: Self.bookmarksKey)
+    }
 
     nonisolated static var userHomeURL: URL {
         // NSHomeDirectory() points at our container in a sandboxed process.
@@ -25,21 +62,22 @@ final class SandboxFileAccess {
     func chooseDirectory(startingAt directory: URL) async throws -> URL {
         let chosen = try await selectDirectory(
             title: "Choose a Folder for Disk",
-            message: "Select \(directory.path) or another folder you want to browse. Access lasts until you quit Falcon Cleaner.",
+            message: "Select \(directory.path) or another folder you want to browse. Falcon Cleaner will remember this folder for future launches.",
             startingAt: directory.deletingLastPathComponent()
         )
-        retainAccess(to: chosen)
+        try retainAccess(to: chosen)
         return chosen
     }
 
     @discardableResult
     func authorize(directory: URL, choosingHomebrew: Bool = false) async throws -> URL {
+        if choosingHomebrew, let saved = homebrewURL { return saved }
         if !choosingHomebrew, hasAccess(to: directory) { return directory }
         let chosen = try await selectDirectory(
             title: choosingHomebrew ? "Allow Access to Homebrew" : "Allow Access to \(directory.lastPathComponent)",
             message: choosingHomebrew
-                ? "Select your Homebrew installation folder (usually \(directory.path)) to list installed packages. Access lasts until you quit Falcon Cleaner."
-                : "Select \(directory.path) and click Allow Access. Access lasts until you quit Falcon Cleaner.",
+                ? "Select your Homebrew installation folder (usually \(directory.path)) to list installed packages. Falcon Cleaner will remember this folder for future launches."
+                : "Select \(directory.path) and click Allow Access. Falcon Cleaner will remember this folder for future launches.",
             startingAt: directory.deletingLastPathComponent()
         )
         guard choosingHomebrew || chosen.standardizedFileURL.path == directory.standardizedFileURL.path else {
@@ -60,7 +98,10 @@ final class SandboxFileAccess {
                 ])
             }
         }
-        retainAccess(to: chosen)
+        try retainAccess(to: chosen)
+        if choosingHomebrew {
+            defaults.set(chosen.standardizedFileURL.path, forKey: Self.homebrewPathKey)
+        }
         return chosen
     }
 
@@ -90,11 +131,21 @@ final class SandboxFileAccess {
         return chosen
     }
 
-    private func retainAccess(to chosen: URL) {
+    private func retainAccess(to chosen: URL) throws {
         // The panel grants access even when a separate scope need not be started.
         // Retain the exact returned URL rather than reconstructing it from its path.
-        _ = chosen.startAccessingSecurityScopedResource()
-        directories.append(chosen)
+        let started = chosen.startAccessingSecurityScopedResource()
+        do {
+            let data = try chosen.bookmarkData(options: .withSecurityScope,
+                                              includingResourceValuesForKeys: nil, relativeTo: nil)
+            var bookmarks = defaults.dictionary(forKey: Self.bookmarksKey) as? [String: Data] ?? [:]
+            bookmarks[chosen.standardizedFileURL.path] = data
+            defaults.set(bookmarks, forKey: Self.bookmarksKey)
+            directories.append(chosen)
+        } catch {
+            if started { chosen.stopAccessingSecurityScopedResource() }
+            throw error
+        }
     }
 
     nonisolated static func contains(_ url: URL, in directory: URL) -> Bool {

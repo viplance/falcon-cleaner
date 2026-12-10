@@ -255,7 +255,7 @@
 				CODE_SIGN_ENTITLEMENTS = FalconCleaner/FalconCleaner.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 15;
 				DEVELOPMENT_TEAM = W37L5728Y6;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -271,7 +271,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.2.6;
+				MARKETING_VERSION = 1.2.8;
 				PRODUCT_BUNDLE_IDENTIFIER = enotix.FalconCleaner;
 				PRODUCT_NAME = "Falcon Cleaner";
 				EXECUTABLE_NAME = "$(TARGET_NAME)";
@@ -293,7 +293,7 @@
 				CODE_SIGN_ENTITLEMENTS = FalconCleaner/FalconCleaner.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 15;
 				DEVELOPMENT_TEAM = W37L5728Y6;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -309,7 +309,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.2.6;
+				MARKETING_VERSION = 1.2.8;
 				PRODUCT_BUNDLE_IDENTIFIER = enotix.FalconCleaner;
 				PRODUCT_NAME = "Falcon Cleaner";
 				EXECUTABLE_NAME = "$(TARGET_NAME)";

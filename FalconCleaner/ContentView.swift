@@ -79,7 +79,7 @@ struct ContentView: View {
                     HStack {
                         Text(viewModel.relatedLibraryURL == nil
                              ? "App data is not included. Allow access to your Library to find related files."
-                             : "Accessible related files in your Library are included. Access lasts until you quit.")
+                             : "Accessible related files in your Library are included. Folder access is remembered.")
                             .font(.callout)
                         Spacer()
                         Button("Include App Data…") {
@@ -290,6 +290,9 @@ struct ContentView: View {
             get: { viewModel.cleanupErrorMessage != nil },
             set: { if !$0 { viewModel.cleanupErrorMessage = nil } }
         )) {
+            if !viewModel.cleanupFinderURLs.isEmpty {
+                Button("Show in Finder") { viewModel.showCleanupItemsInFinder() }
+            }
             Button("OK", role: .cancel) { viewModel.cleanupErrorMessage = nil }
         } message: {
             Text(viewModel.cleanupErrorMessage ?? "")

@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 import SwiftUI
 import Combine
 
@@ -28,6 +29,11 @@ class AppListViewModel: ObservableObject {
     @Published var isCleaning: Bool = false
     @Published var progressMessage: String = ""
     @Published var cleanupErrorMessage: String?
+    @Published private(set) var cleanupFinderURLs: [URL] = []
+
+    func showCleanupItemsInFinder() {
+        NSWorkspace.shared.activateFileViewerSelecting(cleanupFinderURLs)
+    }
 #if APPSTORE
     @Published private(set) var relatedLibraryURL: URL?
     @Published private(set) var homebrewURL: URL?
@@ -151,6 +157,14 @@ class AppListViewModel: ObservableObject {
             progressMessage = ""
         }
 #if APPSTORE
+        let access = SandboxFileAccess.shared
+        if homebrewURL == nil, let saved = access.homebrewURL {
+            homebrewURL = saved
+            didRequestHomebrewAccess = true
+        }
+        if access.hasAccess(to: SandboxFileAccess.userLibraryURL) {
+            relatedLibraryURL = SandboxFileAccess.userLibraryURL
+        }
         if selectedCategory == .all, !didRequestHomebrewAccess {
             let prefix = await Task.detached { AppScanner.detectedHomebrewPrefix() }.value
             guard !Task.isCancelled else { return }
@@ -204,6 +218,7 @@ class AppListViewModel: ObservableObject {
         guard !appsToCleanup.isEmpty else { return }
         isCleaning = true
         cleanupErrorMessage = nil
+        cleanupFinderURLs = []
         var failed: [String] = []
         var cancelled = false
 
@@ -224,6 +239,8 @@ class AppListViewModel: ObservableObject {
                 cancelled = true
                 break
             } catch {
+                let finderURLs = (error as NSError).userInfo[CleanupFiles.finderURLsKey] as? [URL] ?? []
+                cleanupFinderURLs.append(contentsOf: finderURLs.filter { !cleanupFinderURLs.contains($0) })
                 failed.append("\(app.name): \(error.localizedDescription)")
                 print("Failed to clean up \(app.name): \(error)")
             }

@@ -52,6 +52,37 @@ struct CleanupFilesRegression {
         check(deniedBundle.contains("App Management"))
         check(try CleanupFiles.exists(app))
 
+        // A folder grant cannot make a read-only app bundle writable. Explain the
+        // filesystem restriction rather than presenting it as a missing folder grant.
+        let readOnlyApp = root.appendingPathComponent("ReadOnly.app")
+        try fm.createDirectory(at: readOnlyApp, withIntermediateDirectories: true)
+        try fm.setAttributes([.posixPermissions: 0o555], ofItemAtPath: readOnlyApp.path)
+        defer { try? fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: readOnlyApp.path) }
+        let readOnlyFailure = try expectFailure {
+            try CleanupFiles.moveToTrash([readOnlyApp], using: { _ in
+                throw CocoaError(.fileWriteNoPermission)
+            })
+        }
+        check(readOnlyFailure.contains("not writable by your account"))
+        check(readOnlyFailure.contains("Finder"))
+        check(!readOnlyFailure.contains("App Management"))
+        check(try CleanupFiles.exists(readOnlyApp))
+
+        // A denied primary app must leave related files untouched and expose the
+        // exact failed URL for the Finder action, including nested permission errors.
+        do {
+            try CleanupFiles.moveToTrash([readOnlyApp, related], stopOnFailureOf: readOnlyApp, using: { url in
+                check(url == readOnlyApp)
+                throw NSError(domain: NSCocoaErrorDomain, code: NSFileWriteUnknownError,
+                              userInfo: [NSUnderlyingErrorKey: CocoaError(.fileWriteNoPermission)])
+            })
+            fatalError("Expected primary app failure")
+        } catch let error as NSError {
+            check(error.userInfo[CleanupFiles.finderURLsKey] as? [URL] == [readOnlyApp])
+            check(error.localizedDescription.contains("remaining related files were left untouched"))
+        }
+        check(try CleanupFiles.exists(related))
+
         // A related-file failure must be surfaced even after the bundle is removed.
         let partial = try expectFailure {
             try CleanupFiles.moveToTrash([app, related], using: { url in

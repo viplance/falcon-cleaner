@@ -1,4 +1,11 @@
-Falcon Cleaner 1.2.5 (12) — review notes
+Falcon Cleaner 1.2.8 (15) — review notes
+
+This update remembers user-selected folder permissions across launches. If macOS
+refuses to move an application to the Trash, the cleanup error offers Show in Finder
+for the blocked application(s). The user can complete removal manually in Finder,
+where macOS may request administrator approval. The app does not automate Finder.
+If the main application bundle cannot be removed, its related files are left untouched.
+Failed applications remain selected. Use Refresh after removing an app in Finder.
 
 Guideline 5.2.5 — icon revision:
 
@@ -19,8 +26,8 @@ To test application removal:
 
 To include related app data, click Include App Data… before cleaning, select your user
 Library folder in the access dialog, and wait for the rescan. Without that optional
-permission, cleanup includes application bundles only. Folder access lasts for the
-current session and is requested again after quitting and reopening Falcon Cleaner.
+permission, cleanup includes application bundles only. Folder access is saved using security-scoped bookmarks and restored after quitting
+and reopening Falcon Cleaner.
 
 The App Store build uses the App Sandbox and native FileManager Trash operations.
 It does not use Finder automation or request administrator privileges for cleanup.

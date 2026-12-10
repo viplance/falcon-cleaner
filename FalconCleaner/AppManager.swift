@@ -158,7 +158,7 @@ class AppManager {
             try await SandboxFileAccess.shared.authorize(directory: target.deletingLastPathComponent())
         }
         return try await Task.detached {
-            try CleanupFiles.moveToTrash(targets) { url in
+            try CleanupFiles.moveToTrash(targets, stopOnFailureOf: app.path) { url in
                 try FileManager.default.trashItem(at: url, resultingItemURL: nil)
             }
         }.value

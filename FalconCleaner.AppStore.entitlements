@@ -7,7 +7,7 @@
 	  profile embedded at Contents/embedded.provisionprofile.
 
   App removal uses user-selected directory access and FileManager Trash APIs.
-  Grants last for the current session. APPSTORE excludes privileged cleanup,
+  Grants persist through security-scoped bookmarks. APPSTORE excludes privileged cleanup,
   Finder automation, Homebrew management, and startup/process management.
 
 	  Local Developer ID builds use FalconCleaner/FalconCleaner.entitlements.
@@ -19,6 +19,9 @@
 	<string>W37L5728Y6</string>
 
 	<!-- Folders the user explicitly picks are the only readable locations. -->
+	<key>com.apple.security.files.bookmarks.app-scope</key>
+	<true/>
+
 	<key>com.apple.security.files.user-selected.read-write</key>
 	<true/>
 </dict>
