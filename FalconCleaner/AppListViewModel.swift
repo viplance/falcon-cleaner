@@ -4,14 +4,30 @@ import SwiftUI
 import Combine
 
 enum AppCategory: String, CaseIterable, Identifiable {
-    case all = "All"
+    case all = "All apps"
     case standard = "Applications"
     case other = "Other Locations"
     case brew = "Brew"
     case startup = "Startup"
+    case caches = "Caches"
+    case xcode = "Xcode"
+    case wallpapers = "Wallpapers"
+    case leftovers = "Leftovers"
+    case projects = "Projects"
     case processes = "Processes"
     case disk = "Disk"
     var id: String { self.rawValue }
+
+    var cleanupSection: CleanupSection? {
+        switch self {
+        case .caches: return .caches
+        case .xcode: return .xcode
+        case .wallpapers: return .wallpapers
+        case .leftovers: return .leftovers
+        case .projects: return .projects
+        default: return nil
+        }
+    }
 }
 
 enum SortOption: String, CaseIterable, Identifiable {
@@ -85,6 +101,48 @@ class AppListViewModel: ObservableObject {
     @Published var sortOption: SortOption = .size
 #if !APPSTORE
     @Published private(set) var isHomebrewInstalled = AppScanner.isHomebrewInstalled()
+    @Published private(set) var availableCleanupSections: Set<CleanupSection> = []
+    private var pendingHideCleanupSections: Set<CleanupSection> = []
+
+    func refreshCleanupAvailability() async {
+        let detected = await Task.detached {
+            await CleanupScanner.shared.detectAvailableSections()
+        }.value
+        guard !Task.isCancelled else { return }
+
+        let activeSection = selectedCategory.cleanupSection
+        for section in CleanupSection.allCases {
+            if detected.contains(section) {
+                availableCleanupSections.insert(section)
+                pendingHideCleanupSections.remove(section)
+            } else if activeSection == section {
+                pendingHideCleanupSections.insert(section)
+            } else {
+                availableCleanupSections.remove(section)
+                pendingHideCleanupSections.remove(section)
+            }
+        }
+    }
+
+    func updateCleanupSectionAvailability(_ section: CleanupSection, hasItems: Bool) {
+        if hasItems {
+            availableCleanupSections.insert(section)
+            pendingHideCleanupSections.remove(section)
+        } else if selectedCategory.cleanupSection == section {
+            pendingHideCleanupSections.insert(section)
+        } else {
+            availableCleanupSections.remove(section)
+            pendingHideCleanupSections.remove(section)
+        }
+    }
+
+    func pruneEmptyCleanupSections(except active: CleanupSection?) {
+        let toRemove = pendingHideCleanupSections.filter { $0 != active }
+        for section in toRemove {
+            availableCleanupSections.remove(section)
+            pendingHideCleanupSections.remove(section)
+        }
+    }
 #endif
 
     var availableCategories: [AppCategory] {
@@ -93,8 +151,14 @@ class AppListViewModel: ObservableObject {
 #if APPSTORE
             case .startup: return false
             case .brew: return homebrewURL != nil
+            case .caches, .xcode, .wallpapers, .leftovers, .projects: return false
 #else
             case .brew: return isHomebrewInstalled
+            case .caches: return availableCleanupSections.contains(.caches)
+            case .xcode: return availableCleanupSections.contains(.xcode)
+            case .wallpapers: return availableCleanupSections.contains(.wallpapers)
+            case .leftovers: return availableCleanupSections.contains(.leftovers)
+            case .projects: return availableCleanupSections.contains(.projects)
 #endif
             // Most Macs have no apps outside the standard folders; hide the empty tab.
             case .other: return apps.contains { $0.type == .registered }
@@ -116,6 +180,8 @@ class AppListViewModel: ObservableObject {
             categoryApps = apps.filter { $0.type == .brew }
         case .startup:
             categoryApps = apps.filter { $0.type == .startup }
+        case .caches, .xcode, .wallpapers, .leftovers, .projects:
+            categoryApps = [] // handled by CleanupSectionView, not the app list
         case .processes:
             categoryApps = [] // handled by a dedicated Processes view, not the app list
         case .disk:
@@ -179,6 +245,7 @@ class AppListViewModel: ObservableObject {
         if !isHomebrewInstalled, selectedCategory == .brew {
             selectedCategory = .all
         }
+        Task { await self.refreshCleanupAvailability() }
 #endif
         // Task.detached guarantees the whole scan (incl. its heavy synchronous prologue)
         // runs off the main thread, so the UI never freezes.

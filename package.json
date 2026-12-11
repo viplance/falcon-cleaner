@@ -10,6 +10,8 @@
     "build:app": "xcodebuild -project FalconCleaner.xcodeproj -scheme FalconCleaner -configuration Release clean build SYMROOT=$(PWD)/build",
     "release": "node ./scripts/build-release.mjs",
     "release:local": "node ./scripts/build-release.mjs --skip-notarize",
+    "release:pkg": "node ./scripts/build-pkg.mjs",
+    "release:pkg:local": "node ./scripts/build-pkg.mjs --skip-notarize",
     "build:appstore": "node ./scripts/build-appstore.mjs",
     "clean": "rm -rf build .build"
   }

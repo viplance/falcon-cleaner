@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ContentView: View {
     @StateObject private var viewModel = AppListViewModel()
+    @StateObject private var cleanupViewModel = CleanupSectionViewModel()
     // Permanent deletion temporarily disabled; ignore any previously saved preference.
     // @AppStorage(AppSettings.permanentlyDeleteItemsKey) private var permanentlyDeleteItems = false
     @State private var showingConfirmation = false
@@ -49,6 +50,11 @@ struct ContentView: View {
                             case .other: return "questionmark.folder"
                             case .brew: return "terminal"
                             case .startup: return "bolt.fill"
+                            case .caches: return CleanupSection.caches.iconName
+                            case .xcode: return CleanupSection.xcode.iconName
+                            case .wallpapers: return CleanupSection.wallpapers.iconName
+                            case .leftovers: return CleanupSection.leftovers.iconName
+                            case .projects: return CleanupSection.projects.iconName
                             case .processes: return "cpu"
                             case .disk: return "internaldrive"
                             }
@@ -63,11 +69,22 @@ struct ContentView: View {
             .navigationTitle("Falcon Cleaner")
             .navigationSplitViewColumnWidth(min: 180, ideal: 185)
         } detail: {
-            if viewModel.selectedCategory == .processes {
+            switch viewModel.selectedCategory {
+            case .processes:
                 ProcessListView()
-            } else if viewModel.selectedCategory == .disk {
+            case .disk:
                 DiskBrowserView()
-            } else {
+            case .caches, .xcode, .wallpapers, .leftovers, .projects:
+#if !APPSTORE
+                if let section = viewModel.selectedCategory.cleanupSection {
+                    CleanupSectionView(section: section, viewModel: cleanupViewModel) { hasItems in
+                        viewModel.updateCleanupSectionAvailability(section, hasItems: hasItems)
+                    }
+                }
+#else
+                EmptyView()
+#endif
+            case .all, .standard, .other, .brew, .startup:
             VStack(spacing: 0) {
 #if APPSTORE
                 if viewModel.selectedCategory == .brew {
@@ -259,6 +276,11 @@ struct ContentView: View {
             CPUAlertMonitor.shared.start()
             await viewModel.scan()
         }
+#if !APPSTORE
+        .onChange(of: viewModel.selectedCategory) { newCategory in
+            viewModel.pruneEmptyCleanupSections(except: newCategory.cleanupSection)
+        }
+#endif
         .sheet(isPresented: $showingConfirmation, onDismiss: {
             // The folder picker needs the window to be free of the confirmation sheet.
             guard confirmedCleanup else { return }

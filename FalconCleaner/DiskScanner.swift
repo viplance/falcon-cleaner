@@ -55,7 +55,8 @@ nonisolated final class DiskScanner: Sendable {
 #endif
         guard !isCancelled() else { return nil }
 
-        let keys: Set<URLResourceKey> = [.isRegularFileKey, .totalFileAllocatedSizeKey, .fileAllocatedSizeKey]
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .totalFileAllocatedSizeKey, .fileAllocatedSizeKey, .volumeIdentifierKey]
+        let rootVolumeID = (try? url.resourceValues(forKeys: [.volumeIdentifierKey]))?.volumeIdentifier as? NSObject
         // Count everything the way Finder's "Get Info" does: include hidden files (e.g.
         // ~/.orbstack, ~/.docker, caches) and the contents of packages/.app bundles. Skipping
         // them badly under-reports folder sizes.
@@ -88,6 +89,12 @@ nonisolated final class DiskScanner: Sendable {
                     stop = true
                     return
                 }
+                if let rootVolumeID,
+                   let itemVolumeID = values.volumeIdentifier as? NSObject,
+                   !itemVolumeID.isEqual(rootVolumeID) {
+                    enumerator.skipDescendants()
+                    return
+                }
                 if values.isRegularFile == true {
                     guard let allocatedSize = values.totalFileAllocatedSize ?? values.fileAllocatedSize else {
                         incomplete = true
@@ -111,7 +118,7 @@ nonisolated final class DiskScanner: Sendable {
 
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/du")
-        process.arguments = ["-sk", url.path]
+        process.arguments = ["-skx", url.path]
 
         let output = Pipe()
         process.standardOutput = output
